@@ -1,1 +1,0 @@
-# Voters-slip-App
