@@ -1,4 +1,47 @@
-VoterSlip Android App — v1.8.8
+VoterSlip Android App — v1.9.2
+
+Changes in v1.9.2
+
+• Activation screen now uses the app's navy and gold colours (it was orange).
+• Terms and Conditions link works. The pop-up was opening behind the activation screen; it now opens on top and scrolls. New Terms text in English and Marathi, covering authorised use, voter-data confidentiality, one slip per voter, admin-only changes, activity records, phone security and misuse.
+
+v1.9.1
+
+• Admin panel → Phones / Approval requests: each phone now has its own card with name, role, short ID and its own Block / Unblock / Remove buttons underneath. Block, Unblock and Remove ask for confirmation. The admin's own phone is marked "This phone" and has no buttons; other admin entries (for example an old temporary admin ID) can be removed.
+
+v1.9.0
+
+(online-only)
+
+• Online-only: a full-screen "Internet Connection Required / इंटरनेट कनेक्शन आवश्यक आहे" screen covers the app whenever the phone has no internet or Firestore is unreachable. It disappears automatically when the connection returns.
+• No offline copy: Firestore's offline cache is switched off and nothing is queued for later.
+• Atomic claims (first write wins): a helper's colour and a helper's print are each claimed with a Firestore transaction. If two helpers act on the same voter at the same moment, only one succeeds; the other is told "already set / another helper is printing this voter".
+• Print reservation lasts 90 seconds, so a failed print can be retried by the same helper; the admin reset clears it.
+• Locks refresh live on open voter screens when another phone changes them.
+
+Firestore rules (recommended with v1.9.0)
+
+Replace the marks and colors blocks:
+
+match /marks/{id} {
+  allow read: if approved();
+  allow create: if approved() && stamped();
+  allow update: if approved() && stamped() && (admin() || (
+    (resource.data.get('p', []).size() == 0
+      || request.resource.data.get('p', []) == resource.data.get('p', []))
+    && (resource.data.get('cl', false) != true
+      || request.resource.data.get('cl', false) == true)));
+}
+match /colors/{id} {
+  allow read: if admin();
+  allow create, update: if approved() && stamped() && (admin()
+    || !exists(/databases/$(database)/documents/marks/$(id))
+    || get(/databases/$(database)/documents/marks/$(id)).data.get('cl', false) != true);
+}
+
+These rules also stop a helper from clearing the colour lock.
+
+v1.8.8
 
 Changes in v1.8.8
 
@@ -11,24 +54,6 @@ v1.8.7
 • Helpers can print a voter only once. After a confirmed print, the Print button is locked for helpers. Only the admin can print again (and can reset the status).
 • Helpers can set a colour only once. After a helper picks a colour, the picker is locked and only the admin can change it. Helpers now see the actual colour dots in the picker and confirm before saving.
 • Admin behaviour is unchanged (unlimited prints, any colour change).
-
-Optional Firestore hardening (enforces the same rules on the server)
-
-Replace the marks and colors blocks in the Firestore rules with:
-
-match /marks/{id} {
-  allow read: if approved();
-  allow create: if approved() && stamped();
-  allow update: if approved() && stamped() && (admin()
-    || resource.data.get('p', []).size() == 0
-    || request.resource.data.get('p', []) == resource.data.get('p', []));
-}
-match /colors/{id} {
-  allow read: if admin();
-  allow create, update: if approved() && stamped() && (admin()
-    || !exists(/databases/$(database)/documents/marks/$(id))
-    || get(/databases/$(database)/documents/marks/$(id)).data.get('cl', false) != true);
-}
 
 Earlier: v1.8.6
 
