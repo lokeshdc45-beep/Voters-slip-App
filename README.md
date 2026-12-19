@@ -1,6 +1,42 @@
-VoterSlip Android App — v1.8.5
+VoterSlip Android App — v1.8.8
 
-Changes in v1.8.5
+Changes in v1.8.8
+
+• Colour lock across all helpers: once any helper (or the admin) sets a colour on a voter, no helper can change that colour or its note. Only the admin can. The lock is shared through a small flag in the marks document (helpers learn that a voter is coloured, never which colour).
+• A helper's note is saved together with the colour he confirms. Write the note first, then pick the colour.
+• Admin: Settings → Lock existing colours for helpers (run once after updating) locks voters that were coloured before this version.
+
+v1.8.7
+
+• Helpers can print a voter only once. After a confirmed print, the Print button is locked for helpers. Only the admin can print again (and can reset the status).
+• Helpers can set a colour only once. After a helper picks a colour, the picker is locked and only the admin can change it. Helpers now see the actual colour dots in the picker and confirm before saving.
+• Admin behaviour is unchanged (unlimited prints, any colour change).
+
+Optional Firestore hardening (enforces the same rules on the server)
+
+Replace the marks and colors blocks in the Firestore rules with:
+
+match /marks/{id} {
+  allow read: if approved();
+  allow create: if approved() && stamped();
+  allow update: if approved() && stamped() && (admin()
+    || resource.data.get('p', []).size() == 0
+    || request.resource.data.get('p', []) == resource.data.get('p', []));
+}
+match /colors/{id} {
+  allow read: if admin();
+  allow create, update: if approved() && stamped() && (admin()
+    || !exists(/databases/$(database)/documents/marks/$(id))
+    || get(/databases/$(database)/documents/marks/$(id)).data.get('cl', false) != true);
+}
+
+Earlier: v1.8.6
+
+v1.8.6
+
+• Reset printed status (admin only): open a printed voter and tap Reset printed status. After confirmation the voter becomes "Not printed" on the admin phone and, through sync, on all helper phones. The reset is recorded in the admin activity report.
+
+Earlier: v1.8.5
 
 • Permanent admin ID: Settings → Admin login lets the admin sign in with a Firebase email/password user. The admin keeps the same Firebase UID after any reinstall, so members/{uid} (role admin) only has to be created once.
 • Update new APKs over the old app (same signing key, higher versionCode) to keep data and Sync ID. Do not uninstall first.
